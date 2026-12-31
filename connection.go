@@ -17,6 +17,7 @@ package quickfix
 
 import (
 	"io"
+	"net"
 	"time"
 )
 
@@ -46,6 +47,21 @@ func writeLoop(connection io.Writer, messageOut chan []byte, log Log, writeTimeo
 
 		if _, err := connection.Write(msg); err != nil {
 			log.OnEvent(err.Error())
+			return
+		}
+	}
+}
+
+// writeUntilDisconnect writes the session's messages until the session disconnects. When a write fails it closes the
+// connection, so that the read loop ends and the session learns about it, and throws away what the session sends until
+// then. Without a reader the session would wait on messageOut for good, holding the lock every other send needs.
+func writeUntilDisconnect(connection net.Conn, messageOut chan []byte, log Log, writeTimeout time.Duration) {
+	writeLoop(connection, messageOut, log, writeTimeout)
+	if err := connection.Close(); err != nil {
+		log.OnEvent(err.Error())
+	}
+	for {
+		if _, connected := <-messageOut; !connected {
 			return
 		}
 	}
