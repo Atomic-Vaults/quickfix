@@ -215,10 +215,7 @@ func (i *Initiator) handleConnection(session *session, tlsConfig *tls.Config, di
 		go readLoop(newParser(bufio.NewReader(netConn)), msgIn, session.log, session.SocketReadTimeout, netConn)
 		disconnected = make(chan interface{})
 		go func() {
-			writeLoop(netConn, msgOut, session.log, session.SocketWriteTimeout)
-			if err := netConn.Close(); err != nil {
-				session.log.OnEvent(err.Error())
-			}
+			writeUntilDisconnect(netConn, msgOut, session.log, session.SocketWriteTimeout)
 			close(disconnected)
 		}()
 

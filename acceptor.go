@@ -19,6 +19,7 @@ import (
 	"bufio"
 	"bytes"
 	"crypto/tls"
+	"errors"
 	"io"
 	"net"
 	"runtime/debug"
@@ -235,7 +236,7 @@ func (a *Acceptor) handleConnection(netConn net.Conn) {
 			a.globalLog.OnEventf("Connection Terminated with Panic: %s", debug.Stack())
 		}
 
-		if err := netConn.Close(); err != nil {
+		if err := netConn.Close(); err != nil && !errors.Is(err, net.ErrClosed) {
 			a.globalLog.OnEvent(err.Error())
 		}
 	}()
@@ -368,7 +369,7 @@ func (a *Acceptor) handleConnection(netConn net.Conn) {
 		readLoop(parser, msgIn, a.globalLog, session.SocketReadTimeout, netConn)
 	}()
 
-	writeLoop(netConn, msgOut, a.globalLog, session.SocketWriteTimeout)
+	writeUntilDisconnect(netConn, msgOut, a.globalLog, session.SocketWriteTimeout)
 }
 
 func (a *Acceptor) dynamicSessionsLoop() {
